@@ -8,19 +8,31 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 from typing import Any
 
 from database import OpenOrder, SessionLocal, write_system_log
 from sqlalchemy import select
 
+# Импорты от Роли 2 для создания базы
+from data_loader import fetch_moex_candles_async
+from embedder import build_vector_db
+
 
 async def on_startup() -> list[dict[str, Any]]:
     """
     Called once before the event loop. Role 5: reconcile DB with ArenaGo.
-
     Returns a list of open orders loaded from /data (for logging / further sync).
     """
     await asyncio.sleep(0)
+
+    # --- НАЧАЛО НАШЕЙ ВСТАВКИ (Инициализация RAG) ---
+    os.makedirs("./data/vector_db", exist_ok=True)
+    print("[Role 2] Стартовая инициализация: качаем историю для RAG базы...")
+    df = await fetch_moex_candles_async("SBER", "2024-01-01", "2024-03-01")
+    build_vector_db(df, ticker="SBER")
+    # --- КОНЕЦ НАШЕЙ ВСТАВКИ ---
+
     restored: list[dict[str, Any]] = []
 
     with SessionLocal() as session:

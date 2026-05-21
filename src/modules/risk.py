@@ -1,30 +1,34 @@
 """
-Role 4 (Risk / TAU) — position sizing, stop-loss, turnover targets.
-
-Replace with mathematical risk engine.
+Role 4 (Risk / TAU) — расчет позиции через ПИД-регулятор и ATR.
 """
-
 from __future__ import annotations
-
-import asyncio
-import json
 from typing import Any
+from risk_manager import RiskManager # Импортируем готовый модуль 4-го разработчика
 
-from database import write_system_log
+# Инициализируем Щит (коэффициенты уже подобраны 4-м разрабом)
+risk_shield = RiskManager(max_risk_per_trade=0.05, kp=14.0, ki=0.05, kd=3.5)
 
 
-async def calculate_risk(decision: dict[str, Any]) -> dict[str, Any]:
-    await asyncio.sleep(1)
-    action = decision.get("action", "hold")
-    approved = action in ("buy", "sell", "hold")
-    payload: dict[str, Any] = {
-        "approved": approved,
-        "max_position_pct": 5.0,
-        "stop_loss_pct": 2.0,
-        "take_profit_pct": 4.0,
-        "original_action": action,
-        "adjusted_quantity": 10 if action in ("buy", "sell") else 0,
+async def calculate_risk(decision: dict[str, Any], market: dict[str, Any]) -> dict[str, Any]:
+    portfolio_value = 100000.0
+    current_drawdown = 0.07
+
+    # 1. Считаем безопасный объем
+    safe_volume = risk_shield.calculate_position_size(
+        portfolio_value, current_drawdown, decision.get("confidence", 0.5)
+    )
+
+    # 2. Считаем Стопы по ATR
+    sl, tp = risk_shield.calculate_dynamic_stops(
+        market["price"], market["high_prices"], market["low_prices"], market["close_prices"]
+    )
+
+    # --- ДОБАВЬ ЭТУ СТРОКУ, ЧТОБЫ ВИДЕТЬ РЕЗУЛЬТАТЫ ---
+    print(f"[RISK-MANAGER] Расчет готов: Объем=${safe_volume:,.2f}, SL={sl}, TP={tp}")
+
+    return {
+        "approved": True,
+        "adjusted_quantity": safe_volume,
+        "stop_loss_price": sl,
+        "take_profit_price": tp
     }
-    print("[mock] risk.calculate_risk: done")
-    write_system_log("risk", "Risk check completed", payload=json.dumps(payload))
-    return payload

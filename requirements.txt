@@ -1,1 +1,7 @@
-sqlalchemy>=2.0.0,<3.0.0
+pandas
+chromadb
+numpy
+aiohttp
+openai
+pydantic
+sqlalchemy>=2.0.0

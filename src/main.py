@@ -35,7 +35,7 @@ async def run_cycle() -> None:
     market = await get_market_data()
     rag = await get_rag_context(market)
     decision = await get_llm_decision(market, rag)
-    risk = await calculate_risk(decision)
+    risk = await calculate_risk(decision, market)
     await execute_order(decision, risk, market)
     logger.info("--- Cycle end ---")
 

@@ -1,40 +1,30 @@
 """
 Role 2 (Data & RAG) — historical context for the LLM college.
-
-Replace with vector search / local history DB.
-Dev shortcut: read mocks/context.json while this module is WIP.
 """
-
 from __future__ import annotations
-
-import asyncio
 import json
-from pathlib import Path
+import io
+import pandas as pd
 from typing import Any
 
 from database import write_system_log
-
-# Optional local mock file (not used in production loop by default).
-MOCK_CONTEXT_PATH = Path(__file__).resolve().parents[2] / "mocks" / "context.json"
-
+from search_engine import get_market_context_and_save
 
 async def get_rag_context(market: dict[str, Any]) -> dict[str, Any]:
-    await asyncio.sleep(1)
+    ticker = market.get("symbol", "SBER")
 
-    if MOCK_CONTEXT_PATH.is_file():
-        payload = json.loads(MOCK_CONTEXT_PATH.read_text(encoding="utf-8"))
-        payload.setdefault("symbol", market.get("symbol", "UNKNOWN"))
+    # Проверяем, пришли ли нам свежие свечи из market.py
+    if "df_json" in market:
+        # ИСПРАВЛЕНИЕ: Оборачиваем строку в io.StringIO, чтобы Pandas не искал файл
+        df = pd.read_json(io.StringIO(market["df_json"]))
+        print(f"[Role 2] RAG ищет исторические паттерны для {ticker}...")
+
+        # Вызываем НАСТОЯЩУЮ функцию второго разработчика
+        json_result = get_market_context_and_save(df, ticker)
+        payload = json.loads(json_result)
     else:
-        payload = {
-            "symbol": market.get("symbol", "UNKNOWN"),
-            "context": "Mock RAG: no significant news in last 24h.",
-            "similar_patterns": 3,
-            "historical_stats": {
-                "avg_return_5d": 0.012,
-                "volatility": 0.18,
-            },
-        }
+        payload = {"error": "Нет данных для векторного поиска"}
 
-    print("[mock] rag.get_rag_context: done")
-    write_system_log("rag", "RAG context built", payload=json.dumps(payload))
+    # Записываем результат в базу данных (требование DevOps)
+    write_system_log("rag", "RAG context built", payload=json.dumps(payload, ensure_ascii=False))
     return payload
