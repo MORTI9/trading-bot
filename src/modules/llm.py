@@ -38,7 +38,7 @@ class StrategistDecision(BaseModel):
 
 class LLMClient:
     def __init__(self, model: str = "qwen-2.5-72b-instruct"):
-        self.api_key = os.getenv("POLZAAI_API_KEY", "pza_NUxsZqjioU50arcqFGh0VDZ0h9wjzHTV")
+        self.api_key = os.getenv("POLZAAI_API_KEY", "pza_3M0Yvq6gNxdeSep9ZO25Q8cwKDcfDUIf")
         self.base_url = "https://api.polza.ai/v1"
         self.client = AsyncOpenAI(api_key=self.api_key, base_url=self.base_url)
         self.model = model
