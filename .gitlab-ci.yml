@@ -1,5 +1,8 @@
 # Sentinel-M — GitLab CI/CD for hackathon deploy (ArenaGo / Yandex Cloud)
 #
+# Поведение: при push/MR создаётся пайплайн, но ничего не запускается само.
+# В CI/CD → Pipelines нажмите ▶ у build, затем ▶ у deploy (только main).
+#
 # Required CI/CD variable (set in GitLab → Settings → CI/CD → Variables):
 #   ENABLE_OPS_BUTTONS = yes   → shows Restart / Stop buttons in deploy UI
 #
@@ -13,6 +16,11 @@
 #
 # On Yandex hackathon VMs the host path is often provided by organizers;
 # coordinate with DevOps — only /data survives VM reboot.
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
 
 variables:
   DOCKER_DRIVER: overlay2
@@ -37,10 +45,15 @@ build:
     - docker push "$IMAGE_TAG"
     - docker push "$CI_REGISTRY_IMAGE:latest"
   rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: manual
     - if: $CI_COMMIT_BRANCH
+      when: manual
+  allow_failure: false
 
 deploy:
   stage: deploy
+  needs: [build]
   image: docker:24
   services:
     - docker:24-dind
@@ -66,7 +79,8 @@ deploy:
         "$IMAGE_TAG"
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-  when: manual
+      when: manual
+  allow_failure: false
 
 stop_bot:
   stage: deploy
@@ -81,4 +95,6 @@ stop_bot:
   script:
     - docker stop trading-bot || true
     - docker rm trading-bot || true
-  when: manual
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
