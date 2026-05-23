@@ -193,8 +193,15 @@ docker run -d -v /var/lib/trading-bot/data:/data --name trading-bot sentinel-m
 
 ## GitLab CI
 
-- Переменная `ENABLE_OPS_BUTTONS=yes` (в `.gitlab-ci.yml` уже есть).
-- Volume: `HOST_DATA_PATH:/data` при деплое.
+Пайплайн **не запускается сам** при каждом коммите — после push появляется запись в **CI/CD → Pipelines** с кнопками ▶ (manual):
+
+1. **build** — собрать и отправить Docker-образ в registry (нажать ▶).
+2. **deploy** — выкатить бота на runner (только ветка `main`, после успешного build).
+3. **stop_bot** — остановить контейнер (кнопка в том же пайплайне или в **Deployments → production**).
+
+В **Deployments → Environments → production** доступны Restart / Stop, если в GitLab задана переменная `ENABLE_OPS_BUTTONS=yes` (в `.gitlab-ci.yml` уже прописана).
+
+Volume при деплое: `HOST_DATA_PATH:/data` (переменная CI или путь по умолчанию в job).
 
 ## Переменные окружения
 
