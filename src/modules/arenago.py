@@ -18,7 +18,11 @@ from sqlalchemy import select
 from data_loader import fetch_moex_candles_async
 from embedder import build_vector_db
 
-
+TARGET_WATCHLIST = [
+    "LKOH", "SBER", "ROSN", "GAZP", "VTBR", "YDEX", "PLZL", "T", "NVTK",
+    "X5", "GMKN", "MGNT", "ALRS", "AFLT", "CHMF", "NLMK", "MOEX", "SNGSP",
+    "MTSS", "PIKK"
+]
 async def on_startup() -> list[dict[str, Any]]:
     """
     Called once before the event loop. Role 5: reconcile DB with ArenaGo.
@@ -26,12 +30,15 @@ async def on_startup() -> list[dict[str, Any]]:
     """
     await asyncio.sleep(0)
 
-    # --- НАЧАЛО НАШЕЙ ВСТАВКИ (Инициализация RAG) ---
     os.makedirs("./data/vector_db", exist_ok=True)
-    print("[Role 2] Стартовая инициализация: качаем историю для RAG базы...")
-    df = await fetch_moex_candles_async("SBER", "2024-01-01", "2024-03-01")
-    build_vector_db(df, ticker="SBER")
-    # --- КОНЕЦ НАШЕЙ ВСТАВКИ ---
+    print(f"[Role 2] Стартовая инициализация: качаем историю для {len(TARGET_WATCHLIST)} активов...")
+
+    for ticker in TARGET_WATCHLIST:
+        print(f"Строим RAG-базу для: {ticker}")
+        # Забираем исторические даты твоего друга: с 2018 по 2025
+        df = await fetch_moex_candles_async(ticker, "2018-01-01", "2025-12-31")
+        build_vector_db(df, ticker=ticker)
+        await asyncio.sleep(1)
 
     restored: list[dict[str, Any]] = []
 

@@ -5,20 +5,27 @@ from embedder import normalize_window
 
 
 def get_market_context_and_save(
-        current_window_df: pd.DataFrame,
-        ticker: str,
-        output_path: str = "./data/context.json",
+    current_window_df: pd.DataFrame,
+    ticker: str,
+    output_path: str = None,
 ) -> str:
-    client = chromadb.PersistentClient(path="./data/vector_db")
+    if output_path is None:
+        output_path = f"./data/context_{ticker}.json"
 
+    if current_window_df.empty or len(current_window_df) < 20:
+        return json.dumps({"error": f"Not enough live data for {ticker}"})
+
+    client = chromadb.PersistentClient(path="./data/vector_db")
     collection = client.get_collection(name=f"market_memory_{ticker}_v2")
 
     current_vector = normalize_window(current_window_df)
-
     results = collection.query(query_embeddings=[current_vector], n_results=5)
 
     precedents = []
     returns_pool = []
+
+    if not results["ids"][0]:
+        return json.dumps({"error": f"No historical precedents found for {ticker}"})
 
     for i in range(len(results["ids"][0])):
         metadata = results["metadatas"][0][i]
@@ -55,5 +62,5 @@ def get_market_context_and_save(
     with open(output_path, "w", encoding="utf-8") as f:
         json.dump(output_context, f, indent=4, ensure_ascii=False)
 
-    print(f"[Роль 2] Контекст (Cosine) сохранен по пути: {output_path}")
+    print(f"[Роль 2] Контекст {ticker} сохранен -> {output_path}")
     return json.dumps(output_context, indent=4, ensure_ascii=False)

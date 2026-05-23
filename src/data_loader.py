@@ -10,7 +10,7 @@ async def fetch_moex_candles_async(
     all_candles = []
     start_index = 0
 
-    print(f"[Роль 2] Запуск асинхронной загрузки данных для {ticker}...")
+    print(f"[Роль 2] Парсинг MOEX ISS: {ticker} ({start_date} - {end_date})...")
 
     async with aiohttp.ClientSession() as session:
         while True:
@@ -24,7 +24,7 @@ async def fetch_moex_candles_async(
             async with session.get(url, params=params) as response:
                 if response.status != 200:
                     print(
-                        f"[Роль 2] Ошибка сети MOEX ISS: статус {response.status}"
+                        f"[Роль 2] Ошибка сети MOEX для {ticker}: статус {response.status}"
                     )
                     break
                 res_json = await response.json()
@@ -36,12 +36,16 @@ async def fetch_moex_candles_async(
                 break
 
             all_candles.extend(data)
-            start_index += len(data)  # MOEX выдает максимум по 500 строк
+            start_index += len(data)
+
+    if not all_candles:
+        print(f"[Роль 2] ВНИМАНИЕ: Нет данных для {ticker} за этот период.")
+        return pd.DataFrame()
 
     df = pd.DataFrame(all_candles, columns=columns)
     df = df[["begin", "open", "high", "low", "close", "volume"]]
     df["begin"] = pd.to_datetime(df["begin"])
     df = df.sort_values("begin").reset_index(drop=True)
 
-    print(f"[Роль 2] Успешно загружено {len(df)} свечей для {ticker}.")
+    print(f"[Роль 2] Загружено {len(df)} свечей для {ticker}.")
     return df

@@ -4,7 +4,6 @@ import pandas as pd
 
 
 def normalize_window(window_df: pd.DataFrame) -> list:
-
     smoothed_closes = window_df["close"].rolling(window=3, min_periods=1).mean().values
     smoothed_volumes = window_df["volume"].rolling(window=3, min_periods=1).mean().values
 
@@ -28,8 +27,11 @@ def normalize_window(window_df: pd.DataFrame) -> list:
 
 
 def build_vector_db(df: pd.DataFrame, ticker: str, window_size: int = 20):
-    client = chromadb.PersistentClient(path="./data/vector_db")
+    if df.empty or len(df) < window_size + 5:
+        print(f"[Роль 2] Пропуск {ticker}: недостаточно исторических данных.")
+        return
 
+    client = chromadb.PersistentClient(path="./data/vector_db")
     collection = client.get_or_create_collection(
         name=f"market_memory_{ticker}_v2", metadata={"hnsw:space": "cosine"}
     )
@@ -58,6 +60,4 @@ def build_vector_db(df: pd.DataFrame, ticker: str, window_size: int = 20):
 
     if embeddings:
         collection.add(embeddings=embeddings, metadatas=metadatas, ids=ids)
-        print(
-            f"[Роль 2] База V2 (Cosine) обновлена. Индексировано паттернов: {len(embeddings)}"
-        )
+        print(f"[Роль 2] База {ticker} (Cosine) обновлена. Паттернов: {len(embeddings)}")

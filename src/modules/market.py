@@ -11,8 +11,7 @@ from database import PriceHistory, SessionLocal, write_system_log
 from data_loader import fetch_moex_candles_async
 
 
-async def get_market_data() -> dict[str, Any]:
-    ticker = "SBER"
+async def get_market_data(ticker: str) -> dict[str, Any]:
     start_date = (datetime.now() - timedelta(days=40)).strftime("%Y-%m-%d")
     end_date = datetime.now().strftime("%Y-%m-%d")
 
