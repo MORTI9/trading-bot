@@ -2,7 +2,7 @@ stages:
   - build
   - deploy
 
-build:
+build_image:
   stage: build
   image: docker:24
   services:
@@ -12,17 +12,20 @@ build:
     - docker build -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" .
     - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
 
-deploy:
+start_bot:
   stage: deploy
   image: docker:24
   services:
     - docker:24-dind
+  environment:
+    name: production
+    on_stop: stop_bot
   script:
     - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
     - docker pull "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
     - docker stop trading-bot 2>/dev/null || true
     - docker rm trading-bot 2>/dev/null || true
-    - docker run -d --name trading-bot --restart unless-stopped "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
+    - docker run -d --name trading-bot --restart unless-stopped -v "/data:/data" "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
   when: manual
 
 stop_bot:
@@ -30,7 +33,10 @@ stop_bot:
   image: docker:24
   services:
     - docker:24-dind
+  environment:
+    name: production
+    action: stop
   script:
-    - docker stop trading-bot || true
-    - docker rm trading-bot || true
+    - docker stop trading-bot 2>/dev/null || true
+    - docker rm trading-bot 2>/dev/null || true
   when: manual
