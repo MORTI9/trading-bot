@@ -1,0 +1,10 @@
+{
+  "symbol": "SBER",
+  "context": "Пример локального mock для роли 3: похожий график в 2024 давал +3% за 5 дней.",
+  "similar_patterns": 5,
+  "historical_stats": {
+    "avg_return_5d": 0.031,
+    "volatility": 0.22,
+    "max_drawdown": -0.08
+  }
+}
