@@ -88,6 +88,8 @@ class OpenOrder(Base):
     side: Mapped[str] = mapped_column(String(8), nullable=False)
     quantity: Mapped[float] = mapped_column(Float, nullable=False)
     price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    stop_loss_price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    take_profit_price: Mapped[float | None] = mapped_column(Float, nullable=True)
     status: Mapped[str] = mapped_column(String(16), default="open")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -132,9 +134,28 @@ def _set_sqlite_pragma(dbapi_connection: Any, _connection_record: Any) -> None:
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
 
+def _migrate_open_orders_columns() -> None:
+    import sqlite3
+
+    if not DB_PATH.exists():
+        return
+    conn = sqlite3.connect(DB_PATH)
+    try:
+        cursor = conn.execute("PRAGMA table_info(open_orders)")
+        names = {row[1] for row in cursor.fetchall()}
+        if "stop_loss_price" not in names:
+            conn.execute("ALTER TABLE open_orders ADD COLUMN stop_loss_price REAL")
+        if "take_profit_price" not in names:
+            conn.execute("ALTER TABLE open_orders ADD COLUMN take_profit_price REAL")
+        conn.commit()
+    finally:
+        conn.close()
+
+
 def init_db() -> None:
     ensure_data_dir()
     Base.metadata.create_all(bind=engine)
+    _migrate_open_orders_columns()
 
 
 def write_system_log(

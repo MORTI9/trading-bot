@@ -1,8 +1,0 @@
-pandas
-chromadb
-numpy
-aiohttp
-openai
-pydantic
-sqlalchemy>=2.0.0
-

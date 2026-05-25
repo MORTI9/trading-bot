@@ -16,6 +16,55 @@ from database import LLMDecision, SessionLocal, write_system_log
 
 logger = logging.getLogger("sentinel-m.llm")
 
+# Сильный сигнал — решает формула (без LLM)
+SIGNAL_STRONG_BUY = int(os.environ.get("SIGNAL_STRONG_BUY", "55"))
+SIGNAL_STRONG_SELL = int(os.environ.get("SIGNAL_STRONG_SELL", "-55"))
+
+
+def _compute_signal_strength(
+    quant_result: dict[str, Any],
+    historian_result: dict[str, Any],
+) -> tuple[int, int, int]:
+    """Returns (signal_strength, quant_final, historian_vector)."""
+    trend_boost = 20 if quant_result["trend"] == "UP" else (
+        -20 if quant_result["trend"] == "DOWN" else 0
+    )
+    quant_prob_vector = (quant_result["growth_probability"] - 50) * 2
+    quant_final = max(-100, min(100, quant_prob_vector + trend_boost))
+
+    hist_dir_boost = 30 if historian_result["expected_direction"] == "UP" else (
+        -30 if historian_result["expected_direction"] == "DOWN" else 0
+    )
+    historian_vector = int(
+        historian_result["match_score"] * historian_result["confidence"]
+    ) + hist_dir_boost
+    historian_vector = max(-100, min(100, historian_vector))
+
+    signal_strength = int((quant_final * 0.5) + (historian_vector * 0.5))
+    return signal_strength, quant_final, historian_vector
+
+
+def _is_gray_zone(signal_strength: int) -> bool:
+    return SIGNAL_STRONG_SELL < signal_strength < SIGNAL_STRONG_BUY
+
+
+def _code_action_for_signal(signal_strength: int) -> str | None:
+    """Сильный сигнал: buy/sell. Серая зона: None (решает Стратег)."""
+    if signal_strength >= SIGNAL_STRONG_BUY:
+        return "buy"
+    if signal_strength <= SIGNAL_STRONG_SELL:
+        return "sell"
+    return None
+
+
+def _normalize_strategist_action(raw: str) -> str:
+    action = str(raw or "HOLD").strip().upper()
+    if action == "BUY":
+        return "buy"
+    if action == "SELL":
+        return "sell"
+    return "hold"
+
 
 # --- 1. СХЕМЫ ДАННЫХ ДЛЯ КАЖДОГО АГЕНТА ---
 
@@ -121,20 +170,22 @@ async def get_llm_decision(market: dict[str, Any], rag: dict[str, Any]) -> dict[
         - "expected_direction": "UP", "DOWN" или "FLAT" (на основе того, что было в истории).
         - "confidence": от 0.0 до 1.0 (насколько ты уверен в повторении истории)."""
 
-    strategist_prompt = """Ты Агент-Стратег. Ты получаешь на вход сырые данные агентов и итоговый Индекс Силы Сигнала (signal_strength) в диапазоне от -100 до +100.
+    strategist_gray_prompt = f"""Ты Агент-Стратег. Сигнал в СЕРОЙ ЗОНЕ: signal_strength строго между {SIGNAL_STRONG_SELL} и {SIGNAL_STRONG_BUY}.
+        При силе >= {SIGNAL_STRONG_BUY} или <= {SIGNAL_STRONG_SELL} решение уже принято автоматически — сюда ты не попадаешь.
 
-        ТВОЯ ЗАДАЧА — принять решение строго по правилам:
-        1. Если 'signal_strength' больше 50 -> Твой ответ: "action": "BUY".
-        2. Если 'signal_strength' меньше -50 -> Твой ответ: "action": "SELL".
-        3. В остальных случаях (от -50 до 50) -> Твой ответ: "action": "HOLD".
+        ТВОЯ ЗАДАЧА — принять финальное решение BUY, SELL или HOLD, опираясь на Кванта, Историка и signal_strength.
 
-        Напиши краткое обоснование 'reasoning'.
+        Ориентиры (не жёсткие правила):
+        - signal_strength > 15 и оба агента бычьи -> чаще BUY
+        - signal_strength < -15 и оба медвежьи -> чаще SELL
+        - слабый или противоречивый сигнал -> HOLD
 
-        ФОРМАТ ОТВЕТА (СТРОГИЙ JSON):
-        {
-          "action": "BUY",
-          "reasoning": "Математический индекс силы +74 подтверждает уверенный восходящий тренд."
-        }"""
+        ФОРМАТ (сырой JSON, без markdown):
+        {{"action": "BUY"|"SELL"|"HOLD", "reasoning": "кратко на русском"}}"""
+
+    strategist_reasoning_prompt = """Ты Агент-Стратег. Решение action уже принято кодом (сильный сигнал).
+        Напиши только краткое обоснование reasoning на русском для логов.
+        Верни JSON: {"action": "<то же что decided_action>", "reasoning": "..."}"""
 
     # ПРЕВРАЩАЕМ РЕАЛЬНЫЕ ДАННЫЕ В ТЕКСТ ДЛЯ НЕЙРОСЕТЕЙ
     ticker = market.get("symbol", "UNKNOWN")
@@ -154,41 +205,90 @@ async def get_llm_decision(market: dict[str, Any], rag: dict[str, Any]) -> dict[
         logger.info(f"Ответ Кванта: {quant_result}")
         logger.info(f"Ответ Историка: {historian_result}")
 
-        # --- НОВЫЙ МАТЕМАТИЧЕСКИЙ ФИЛЬТР ---
-        # 1. Считаем вектор Кванта (как было)
-        trend_boost = 20 if quant_result["trend"] == "UP" else (-20 if quant_result["trend"] == "DOWN" else 0)
-        quant_prob_vector = (quant_result["growth_probability"] - 50) * 2
-        quant_final = max(-100, min(100, quant_prob_vector + trend_boost))
+        signal_strength, quant_final, historian_vector = _compute_signal_strength(
+            quant_result, historian_result
+        )
+        code_action = _code_action_for_signal(signal_strength)
+        in_gray = _is_gray_zone(signal_strength)
 
-        # 2. Считаем вектор Историка с учетом прогноза
-        hist_dir_boost = 30 if historian_result["expected_direction"] == "UP" else (
-            -30 if historian_result["expected_direction"] == "DOWN" else 0)
-        # Теперь вес Историка зависит и от match_score, и от уверенности (confidence)
-        historian_vector = (historian_result["match_score"] * historian_result["confidence"]) + hist_dir_boost
-        historian_vector = max(-100, min(100, historian_vector))
+        metrics_block = {
+            "signal_strength": signal_strength,
+            "quant_final": quant_final,
+            "historian_vector": historian_vector,
+            "zone": "gray" if in_gray else "strong",
+            "thresholds": {
+                "strong_buy": SIGNAL_STRONG_BUY,
+                "strong_sell": SIGNAL_STRONG_SELL,
+            },
+        }
+        strategist_input = json.dumps(
+            {
+                "quant_analysis": quant_result,
+                "historian_analysis": historian_result,
+                "calculated_metrics": metrics_block,
+            },
+            ensure_ascii=False,
+        )
 
-        # 3. Итоговая сила сигнала
-        signal_strength = int((quant_final * 0.5) + (historian_vector * 0.5))
-        logger.info(f"ИТОГОВАЯ СИЛА СИГНАЛА: {signal_strength}")
+        decision_source = "code_strong"
+        if in_gray:
+            logger.info(
+                "Серая зона: strength=%s (между %s и %s) — решает Стратег",
+                signal_strength,
+                SIGNAL_STRONG_SELL,
+                SIGNAL_STRONG_BUY,
+            )
+            final_decision = await client.ask_agent(
+                strategist_gray_prompt, strategist_input, StrategistDecision
+            )
+            if "error" in final_decision:
+                action = "hold"
+                decision_source = "gray_fallback_hold"
+                reasoning = (
+                    f"[Стратег недоступен] signal={signal_strength}, "
+                    f"quant={quant_final}, historian={historian_vector}"
+                )
+            else:
+                action = _normalize_strategist_action(final_decision.get("action", "HOLD"))
+                decision_source = "strategist_gray"
+                reasoning = final_decision.get("reasoning", "")
+        else:
+            action = code_action or "hold"
+            logger.info(
+                "Сильный сигнал: strength=%s quant=%s historian=%s -> %s (код)",
+                signal_strength,
+                quant_final,
+                historian_vector,
+                action.upper(),
+            )
+            metrics_block["decided_action"] = action.upper()
+            strategist_input = json.dumps(
+                {
+                    "quant_analysis": quant_result,
+                    "historian_analysis": historian_result,
+                    "calculated_metrics": metrics_block,
+                },
+                ensure_ascii=False,
+            )
+            final_decision = await client.ask_agent(
+                strategist_reasoning_prompt, strategist_input, StrategistDecision
+            )
+            reasoning = final_decision.get("reasoning") or (
+                f"Сильный сигнал {signal_strength}: автоматическое решение {action.upper()}"
+            )
+            if "error" in final_decision:
+                reasoning = (
+                    f"[reasoning LLM error] Сильный сигнал {signal_strength} -> {action.upper()}"
+                )
 
-        strategist_input = json.dumps({
-            "quant_analysis": quant_result,
-            "historian_analysis": historian_result,
-            "calculated_metrics": {
-                "signal_strength": signal_strength,
-                "interpretation": "Если сила > 50 -> BUY, если < -50 -> SELL, иначе HOLD"
-            }
-        }, ensure_ascii=False)
-
-        logger.info("Передаем данные Стратегу...")
-        final_decision = await client.ask_agent(strategist_prompt, strategist_input, StrategistDecision)
-
-        # Формируем итоговый словарь для передачи дальше по конвейеру
         payload = {
-            "action": final_decision.get("action", "HOLD").lower(),
+            "action": action,
             "symbol": ticker,
-            "reasoning": final_decision.get("reasoning", ""),
+            "reasoning": reasoning,
             "confidence": round(abs(signal_strength) / 100.0, 2),
+            "signal_strength": signal_strength,
+            "decision_source": decision_source,
+            "zone": metrics_block["zone"],
         }
 
     # ОБЯЗАТЕЛЬНОЕ ТРЕБОВАНИЕ DEVOPS: Запись в базу данных
@@ -204,5 +304,9 @@ async def get_llm_decision(market: dict[str, Any], rag: dict[str, Any]) -> dict[
         session.commit()
 
     write_system_log("llm", "LLM decision recorded", payload=json.dumps(payload, ensure_ascii=False))
-    print(f"[DEBUG] Стратег принял решение: {payload['action']}. Обоснование: {payload['reasoning']}")
+    src = payload.get("decision_source", "n/a")
+    print(
+        f"[DEBUG] Решение: {payload['action']} (источник: {src}, "
+        f"signal={payload.get('signal_strength')}). {payload['reasoning']}"
+    )
     return payload

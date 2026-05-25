@@ -10,6 +10,17 @@ risk_shield = RiskManager(max_risk_per_trade=0.05, kp=14.0, ki=0.05, kd=3.5)
 
 
 async def calculate_risk(decision: dict[str, Any], market: dict[str, Any]) -> dict[str, Any]:
+    action = str(decision.get("action", "hold")).strip().lower()
+    if action == "hold":
+        print("[RISK-MANAGER] HOLD — расчёт объёма и стопов пропущен")
+        return {
+            "approved": False,
+            "adjusted_quantity": 0,
+            "stop_loss_price": None,
+            "take_profit_price": None,
+            "skip_reason": "hold",
+        }
+
     portfolio_value = 100000.0
     current_drawdown = 0.07
 

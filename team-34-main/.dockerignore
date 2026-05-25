@@ -1,6 +1,0 @@
-__pycache__
-*.pyc
-.git
-.gitlab-ci.yml
-data/
-*.db
