@@ -1,32 +1,71 @@
-include: []
+# Sentinel-M — GitLab CI/CD for hackathon deploy (ArenaGo / Yandex Cloud)
+#
+# Required CI/CD variable (set in GitLab → Settings → CI/CD → Variables):
+#   ENABLE_OPS_BUTTONS = yes   → shows Restart / Stop buttons in deploy UI
+#
+# Persistent DB: mount host directory into container at /data
+# Example runner deploy (docker run):
+#   docker run -d \
+#     --name trading-bot \
+#     -v /var/lib/trading-bot/data:/data \
+#     -e ENABLE_OPS_BUTTONS=yes \
+#     $CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA
+#
+# On Yandex hackathon VMs the host path is often provided by organizers;
+# coordinate with DevOps — only /data survives VM reboot.
+
+variables:
+  DOCKER_DRIVER: overlay2
+  DOCKER_TLS_CERTDIR: ""
+  IMAGE_TAG: $CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA
+  # Hackathon requirement: ops buttons in GitLab deploy UI
+  ENABLE_OPS_BUTTONS: "yes"
+
 stages:
   - build
   - deploy
 
-build_image:
+build:
   stage: build
   image: docker:24
   services:
     - docker:24-dind
-  script:
+  before_script:
     - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
-    - docker build -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" .
-    - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
+  script:
+    - docker build -t "$IMAGE_TAG" -t "$CI_REGISTRY_IMAGE:latest" .
+    - docker push "$IMAGE_TAG"
+    - docker push "$CI_REGISTRY_IMAGE:latest"
+  rules:
+    - if: $CI_COMMIT_BRANCH
 
-start_bot:
+deploy:
   stage: deploy
   image: docker:24
   services:
     - docker:24-dind
+  variables:
+    # Propagated to deployment job — enables Restart/Stop in GitLab UI
+    ENABLE_OPS_BUTTONS: "yes"
   environment:
     name: production
     on_stop: stop_bot
   script:
     - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
-    - docker pull "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
-    - docker stop trading-bot 2>/dev/null || true
-    - docker rm trading-bot 2>/dev/null || true
-    - docker run -d --name trading-bot --restart unless-stopped -v "/data:/data" "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
+    - docker pull "$IMAGE_TAG"
+    # Replace HOST_DATA_PATH with actual path on the runner VM (e.g. /var/lib/trading-bot/data)
+    - |
+      docker stop trading-bot 2>/dev/null || true
+      docker rm trading-bot 2>/dev/null || true
+      docker run -d \
+        --name trading-bot \
+        --restart unless-stopped \
+        -v "${HOST_DATA_PATH:-/var/lib/trading-bot/data}:/data" \
+        -e ENABLE_OPS_BUTTONS="${ENABLE_OPS_BUTTONS}" \
+        -e TRADING_BOT_DATA_DIR=/data \
+        "$IMAGE_TAG"
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   when: manual
 
 stop_bot:
@@ -34,10 +73,12 @@ stop_bot:
   image: docker:24
   services:
     - docker:24-dind
+  variables:
+    ENABLE_OPS_BUTTONS: "yes"
   environment:
     name: production
     action: stop
   script:
-    - docker stop trading-bot 2>/dev/null || true
-    - docker rm trading-bot 2>/dev/null || true
+    - docker stop trading-bot || true
+    - docker rm trading-bot || true
   when: manual
