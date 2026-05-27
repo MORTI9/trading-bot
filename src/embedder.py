@@ -37,6 +37,28 @@ def build_vector_db(df: pd.DataFrame, ticker: str, window_size: int = 20):
     collection = client.get_or_create_collection(
         name=f"market_memory_{ticker}_v2", metadata={"hnsw:space": "cosine"}
     )
+
+    # 1. СНАЧАЛА СОЗДАЕМ СПИСКИ
+    embeddings = []
+    metadatas = []
+    ids = []
+
+    # 2. ЗАПОЛНЯЕМ ИХ В ЦИКЛЕ
+    for i in range(len(df) - window_size - 5):
+        window = df.iloc[i : i + window_size]
+        price_before = df.iloc[i + window_size - 1]["close"]
+        price_after = df.iloc[i + window_size + 4]["close"]
+        future_return = ((price_after - price_before) / price_before) * 100
+        vector = normalize_window(window)
+
+        embeddings.append(vector)
+        metadatas.append({
+                "timestamp": str(window.iloc[-1]["begin"]),
+                "future_return": float(future_return),
+            })
+        ids.append(f"{ticker}_v2_{i}")
+
+    # 3. ТЕПЕРЬ МОЖНО ПЕЧАТАТЬ И ПРОВЕРЯТЬ
     print(f"[DEBUG] Коллекция {ticker} готова. Записываю {len(embeddings)} векторов...")
     if not embeddings:
         print(f"[DEBUG] ОШИБКА: Список эмбеддингов пуст!")
@@ -44,25 +66,6 @@ def build_vector_db(df: pd.DataFrame, ticker: str, window_size: int = 20):
     embeddings = []
     metadatas = []
     ids = []
-
-    for i in range(len(df) - window_size - 5):
-        window = df.iloc[i : i + window_size]
-
-        price_before = df.iloc[i + window_size - 1]["close"]
-        price_after = df.iloc[i + window_size + 4]["close"]
-        future_return = ((price_after - price_before) / price_before) * 100
-
-        vector = normalize_window(window)
-
-        embeddings.append(vector)
-        metadatas.append(
-            {
-                "timestamp": str(window.iloc[-1]["begin"]),
-                "future_return": float(future_return),
-            }
-        )
-        ids.append(f"{ticker}_v2_{i}")
-
     if embeddings:
         # === НОВАЯ ЛОГИКА: Разбиваем сохранение на чанки по 5000 штук ===
         MAX_BATCH_SIZE = 5000
