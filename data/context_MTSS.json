@@ -1,0 +1,41 @@
+{
+    "target_asset": "MTSS",
+    "current_timestamp": "1779888000000.0",
+    "statistical_summary": {
+        "historical_precedents_found": 5,
+        "historical_upward_probability_pct": 40.0,
+        "average_expected_return_pct": 0.01
+    },
+    "detailed_precedents": [
+        {
+            "historical_date": "2026-02-18 20:50:00",
+            "similarity_score": 0.8974,
+            "subsequent_5_candles_return_pct": -0.15,
+            "historical_direction": "DOWN"
+        },
+        {
+            "historical_date": "2026-04-27 23:10:00",
+            "similarity_score": 0.8773,
+            "subsequent_5_candles_return_pct": -0.07,
+            "historical_direction": "DOWN"
+        },
+        {
+            "historical_date": "2026-02-27 17:50:00",
+            "similarity_score": 0.8752,
+            "subsequent_5_candles_return_pct": 0.22,
+            "historical_direction": "UP"
+        },
+        {
+            "historical_date": "2026-02-21 14:40:00",
+            "similarity_score": 0.8744,
+            "subsequent_5_candles_return_pct": 0.11,
+            "historical_direction": "UP"
+        },
+        {
+            "historical_date": "2026-04-20 19:00:00",
+            "similarity_score": 0.8635,
+            "subsequent_5_candles_return_pct": -0.04,
+            "historical_direction": "DOWN"
+        }
+    ]
+}

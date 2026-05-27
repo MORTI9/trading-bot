@@ -1,0 +1,41 @@
+{
+    "target_asset": "ROSN",
+    "current_timestamp": "1779888000000.0",
+    "statistical_summary": {
+        "historical_precedents_found": 5,
+        "historical_upward_probability_pct": 60.0,
+        "average_expected_return_pct": -0.07
+    },
+    "detailed_precedents": [
+        {
+            "historical_date": "2026-04-29 12:40:00",
+            "similarity_score": 0.8353,
+            "subsequent_5_candles_return_pct": -0.31,
+            "historical_direction": "DOWN"
+        },
+        {
+            "historical_date": "2026-05-20 20:50:00",
+            "similarity_score": 0.8255,
+            "subsequent_5_candles_return_pct": 0.04,
+            "historical_direction": "UP"
+        },
+        {
+            "historical_date": "2026-03-12 12:30:00",
+            "similarity_score": 0.8075,
+            "subsequent_5_candles_return_pct": 0.01,
+            "historical_direction": "UP"
+        },
+        {
+            "historical_date": "2026-05-08 18:30:00",
+            "similarity_score": 0.7991,
+            "subsequent_5_candles_return_pct": -0.15,
+            "historical_direction": "DOWN"
+        },
+        {
+            "historical_date": "2026-03-30 19:30:00",
+            "similarity_score": 0.7982,
+            "subsequent_5_candles_return_pct": 0.07,
+            "historical_direction": "UP"
+        }
+    ]
+}

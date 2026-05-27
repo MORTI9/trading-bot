@@ -1,0 +1,41 @@
+{
+    "target_asset": "PIKK",
+    "current_timestamp": "1779888000000.0",
+    "statistical_summary": {
+        "historical_precedents_found": 5,
+        "historical_upward_probability_pct": 20.0,
+        "average_expected_return_pct": -0.07
+    },
+    "detailed_precedents": [
+        {
+            "historical_date": "2026-04-12 16:30:00",
+            "similarity_score": 0.7575,
+            "subsequent_5_candles_return_pct": -0.17,
+            "historical_direction": "DOWN"
+        },
+        {
+            "historical_date": "2026-03-24 11:50:00",
+            "similarity_score": 0.7556,
+            "subsequent_5_candles_return_pct": -0.89,
+            "historical_direction": "DOWN"
+        },
+        {
+            "historical_date": "2026-03-23 15:30:00",
+            "similarity_score": 0.7247,
+            "subsequent_5_candles_return_pct": 0.88,
+            "historical_direction": "UP"
+        },
+        {
+            "historical_date": "2026-03-06 19:30:00",
+            "similarity_score": 0.7174,
+            "subsequent_5_candles_return_pct": -0.13,
+            "historical_direction": "DOWN"
+        },
+        {
+            "historical_date": "2026-05-19 12:20:00",
+            "similarity_score": 0.7153,
+            "subsequent_5_candles_return_pct": -0.06,
+            "historical_direction": "DOWN"
+        }
+    ]
+}

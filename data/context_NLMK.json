@@ -1,0 +1,41 @@
+{
+    "target_asset": "NLMK",
+    "current_timestamp": "1779888000000.0",
+    "statistical_summary": {
+        "historical_precedents_found": 5,
+        "historical_upward_probability_pct": 60.0,
+        "average_expected_return_pct": 0.11
+    },
+    "detailed_precedents": [
+        {
+            "historical_date": "2026-04-14 15:10:00",
+            "similarity_score": 0.9041,
+            "subsequent_5_candles_return_pct": 0.43,
+            "historical_direction": "UP"
+        },
+        {
+            "historical_date": "2026-05-13 21:30:00",
+            "similarity_score": 0.901,
+            "subsequent_5_candles_return_pct": -0.21,
+            "historical_direction": "DOWN"
+        },
+        {
+            "historical_date": "2026-03-13 11:50:00",
+            "similarity_score": 0.8832,
+            "subsequent_5_candles_return_pct": -0.13,
+            "historical_direction": "DOWN"
+        },
+        {
+            "historical_date": "2026-02-12 17:00:00",
+            "similarity_score": 0.8766,
+            "subsequent_5_candles_return_pct": 0.18,
+            "historical_direction": "UP"
+        },
+        {
+            "historical_date": "2026-05-11 14:40:00",
+            "similarity_score": 0.8674,
+            "subsequent_5_candles_return_pct": 0.28,
+            "historical_direction": "UP"
+        }
+    ]
+}

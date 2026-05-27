@@ -1,0 +1,41 @@
+{
+    "target_asset": "GMKN",
+    "current_timestamp": "1779888000000.0",
+    "statistical_summary": {
+        "historical_precedents_found": 5,
+        "historical_upward_probability_pct": 40.0,
+        "average_expected_return_pct": -0.13
+    },
+    "detailed_precedents": [
+        {
+            "historical_date": "2026-04-02 12:30:00",
+            "similarity_score": 0.7624,
+            "subsequent_5_candles_return_pct": -0.42,
+            "historical_direction": "DOWN"
+        },
+        {
+            "historical_date": "2026-04-09 16:20:00",
+            "similarity_score": 0.7544,
+            "subsequent_5_candles_return_pct": 0.03,
+            "historical_direction": "UP"
+        },
+        {
+            "historical_date": "2026-04-09 16:10:00",
+            "similarity_score": 0.7498,
+            "subsequent_5_candles_return_pct": -0.18,
+            "historical_direction": "DOWN"
+        },
+        {
+            "historical_date": "2026-05-13 09:40:00",
+            "similarity_score": 0.741,
+            "subsequent_5_candles_return_pct": -0.39,
+            "historical_direction": "DOWN"
+        },
+        {
+            "historical_date": "2026-04-04 10:30:00",
+            "similarity_score": 0.739,
+            "subsequent_5_candles_return_pct": 0.3,
+            "historical_direction": "UP"
+        }
+    ]
+}

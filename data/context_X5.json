@@ -1,0 +1,41 @@
+{
+    "target_asset": "X5",
+    "current_timestamp": "1779888000000.0",
+    "statistical_summary": {
+        "historical_precedents_found": 5,
+        "historical_upward_probability_pct": 20.0,
+        "average_expected_return_pct": -0.08
+    },
+    "detailed_precedents": [
+        {
+            "historical_date": "2026-04-08 22:40:00",
+            "similarity_score": 0.8867,
+            "subsequent_5_candles_return_pct": -0.06,
+            "historical_direction": "DOWN"
+        },
+        {
+            "historical_date": "2026-02-04 08:30:00",
+            "similarity_score": 0.8649,
+            "subsequent_5_candles_return_pct": -0.28,
+            "historical_direction": "DOWN"
+        },
+        {
+            "historical_date": "2026-05-05 13:30:00",
+            "similarity_score": 0.863,
+            "subsequent_5_candles_return_pct": 0.19,
+            "historical_direction": "UP"
+        },
+        {
+            "historical_date": "2026-02-26 20:30:00",
+            "similarity_score": 0.8609,
+            "subsequent_5_candles_return_pct": -0.04,
+            "historical_direction": "DOWN"
+        },
+        {
+            "historical_date": "2026-03-19 08:30:00",
+            "similarity_score": 0.8588,
+            "subsequent_5_candles_return_pct": -0.22,
+            "historical_direction": "DOWN"
+        }
+    ]
+}

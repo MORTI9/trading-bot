@@ -1,0 +1,41 @@
+{
+    "target_asset": "ALRS",
+    "current_timestamp": "1779888000000.0",
+    "statistical_summary": {
+        "historical_precedents_found": 5,
+        "historical_upward_probability_pct": 40.0,
+        "average_expected_return_pct": -0.18
+    },
+    "detailed_precedents": [
+        {
+            "historical_date": "2026-04-23 18:00:00",
+            "similarity_score": 0.7993,
+            "subsequent_5_candles_return_pct": -0.22,
+            "historical_direction": "DOWN"
+        },
+        {
+            "historical_date": "2026-03-11 16:30:00",
+            "similarity_score": 0.7486,
+            "subsequent_5_candles_return_pct": 0.03,
+            "historical_direction": "UP"
+        },
+        {
+            "historical_date": "2026-03-23 12:00:00",
+            "similarity_score": 0.7444,
+            "subsequent_5_candles_return_pct": -0.32,
+            "historical_direction": "DOWN"
+        },
+        {
+            "historical_date": "2026-03-26 15:50:00",
+            "similarity_score": 0.7439,
+            "subsequent_5_candles_return_pct": -0.42,
+            "historical_direction": "DOWN"
+        },
+        {
+            "historical_date": "2026-03-23 11:50:00",
+            "similarity_score": 0.7422,
+            "subsequent_5_candles_return_pct": 0.05,
+            "historical_direction": "UP"
+        }
+    ]
+}

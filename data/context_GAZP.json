@@ -1,0 +1,41 @@
+{
+    "target_asset": "GAZP",
+    "current_timestamp": "1779888000000.0",
+    "statistical_summary": {
+        "historical_precedents_found": 5,
+        "historical_upward_probability_pct": 60.0,
+        "average_expected_return_pct": 0.19
+    },
+    "detailed_precedents": [
+        {
+            "historical_date": "2026-02-02 18:20:00",
+            "similarity_score": 0.9236,
+            "subsequent_5_candles_return_pct": 0.3,
+            "historical_direction": "UP"
+        },
+        {
+            "historical_date": "2026-02-19 08:30:00",
+            "similarity_score": 0.851,
+            "subsequent_5_candles_return_pct": -0.09,
+            "historical_direction": "DOWN"
+        },
+        {
+            "historical_date": "2026-03-10 14:30:00",
+            "similarity_score": 0.8356,
+            "subsequent_5_candles_return_pct": 0.33,
+            "historical_direction": "UP"
+        },
+        {
+            "historical_date": "2026-02-02 18:10:00",
+            "similarity_score": 0.8282,
+            "subsequent_5_candles_return_pct": 0.45,
+            "historical_direction": "UP"
+        },
+        {
+            "historical_date": "2026-05-23 11:10:00",
+            "similarity_score": 0.8214,
+            "subsequent_5_candles_return_pct": -0.04,
+            "historical_direction": "DOWN"
+        }
+    ]
+}

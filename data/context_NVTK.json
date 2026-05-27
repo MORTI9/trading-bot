@@ -1,0 +1,41 @@
+{
+    "target_asset": "NVTK",
+    "current_timestamp": "1779888000000.0",
+    "statistical_summary": {
+        "historical_precedents_found": 5,
+        "historical_upward_probability_pct": 80.0,
+        "average_expected_return_pct": 0.52
+    },
+    "detailed_precedents": [
+        {
+            "historical_date": "2026-05-23 11:00:00",
+            "similarity_score": 0.8213,
+            "subsequent_5_candles_return_pct": 0.07,
+            "historical_direction": "UP"
+        },
+        {
+            "historical_date": "2026-03-14 11:30:00",
+            "similarity_score": 0.8162,
+            "subsequent_5_candles_return_pct": 0.07,
+            "historical_direction": "UP"
+        },
+        {
+            "historical_date": "2026-05-23 11:10:00",
+            "similarity_score": 0.8062,
+            "subsequent_5_candles_return_pct": -0.04,
+            "historical_direction": "DOWN"
+        },
+        {
+            "historical_date": "2026-03-26 08:30:00",
+            "similarity_score": 0.7909,
+            "subsequent_5_candles_return_pct": 0.26,
+            "historical_direction": "UP"
+        },
+        {
+            "historical_date": "2026-02-20 08:50:00",
+            "similarity_score": 0.7815,
+            "subsequent_5_candles_return_pct": 2.24,
+            "historical_direction": "UP"
+        }
+    ]
+}

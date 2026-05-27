@@ -1,0 +1,41 @@
+{
+    "target_asset": "SBER",
+    "current_timestamp": "1779887400000.0",
+    "statistical_summary": {
+        "historical_precedents_found": 5,
+        "historical_upward_probability_pct": 60.0,
+        "average_expected_return_pct": -0.02
+    },
+    "detailed_precedents": [
+        {
+            "historical_date": "2026-04-17 19:40:00",
+            "similarity_score": 0.8779,
+            "subsequent_5_candles_return_pct": 0.1,
+            "historical_direction": "UP"
+        },
+        {
+            "historical_date": "2026-05-25 13:20:00",
+            "similarity_score": 0.8634,
+            "subsequent_5_candles_return_pct": -0.32,
+            "historical_direction": "DOWN"
+        },
+        {
+            "historical_date": "2026-03-28 14:20:00",
+            "similarity_score": 0.8596,
+            "subsequent_5_candles_return_pct": 0.07,
+            "historical_direction": "UP"
+        },
+        {
+            "historical_date": "2026-03-05 08:30:00",
+            "similarity_score": 0.8592,
+            "subsequent_5_candles_return_pct": -0.08,
+            "historical_direction": "DOWN"
+        },
+        {
+            "historical_date": "2026-03-12 15:40:00",
+            "similarity_score": 0.852,
+            "subsequent_5_candles_return_pct": 0.1,
+            "historical_direction": "UP"
+        }
+    ]
+}
