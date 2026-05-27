@@ -24,7 +24,7 @@ class ArenaGoClient:
         base_url: str | None = None,
         timeout_sec: float = DEFAULT_TIMEOUT_SEC,
     ) -> None:
-        self.api_token = api_token or os.environ.get("ARENAGO_API_TOKEN", "").strip()
+        self.api_key = os.environ.get("SANDBOX_API_KEY", "")
         self.bot_name = bot_name or os.environ.get("ARENAGO_BOT_NAME", "Sentinel-M")
         self.base_url = (base_url or os.environ.get("ARENAGO_BASE_URL", DEFAULT_BASE_URL)).rstrip(
             "/"
@@ -33,11 +33,11 @@ class ArenaGoClient:
 
     @property
     def configured(self) -> bool:
-        return bool(self.api_token)
+        return bool(self.api_key)
 
     def _headers(self) -> dict[str, str]:
         return {
-            "Authorization": self.api_token,
+            "Authorization": self.api_key,
             "Content-Type": "application/json",
         }
 

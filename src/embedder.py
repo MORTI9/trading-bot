@@ -1,8 +1,10 @@
+import os
 import chromadb
 import numpy as np
 import pandas as pd
 
-
+DATA_DIR = os.environ.get("TRADING_BOT_DATA_DIR", "/data")
+VECTOR_DB_PATH = os.path.join(DATA_DIR, "vector_db")
 def normalize_window(window_df: pd.DataFrame) -> list:
     smoothed_closes = window_df["close"].rolling(window=3, min_periods=1).mean().values
     smoothed_volumes = window_df["volume"].rolling(window=3, min_periods=1).mean().values
@@ -31,7 +33,7 @@ def build_vector_db(df: pd.DataFrame, ticker: str, window_size: int = 20):
         print(f"[Роль 2] Пропуск {ticker}: недостаточно исторических данных.")
         return
 
-    client = chromadb.PersistentClient(path="./data/vector_db")
+    client = chromadb.PersistentClient(path=VECTOR_DB_PATH)
     collection = client.get_or_create_collection(
         name=f"market_memory_{ticker}_v2", metadata={"hnsw:space": "cosine"}
     )
@@ -59,5 +61,17 @@ def build_vector_db(df: pd.DataFrame, ticker: str, window_size: int = 20):
         ids.append(f"{ticker}_v2_{i}")
 
     if embeddings:
-        collection.add(embeddings=embeddings, metadatas=metadatas, ids=ids)
+        # === НОВАЯ ЛОГИКА: Разбиваем сохранение на чанки по 5000 штук ===
+        MAX_BATCH_SIZE = 5000
+        for i in range(0, len(ids), MAX_BATCH_SIZE):
+            batch_ids = ids[i: i + MAX_BATCH_SIZE]
+            batch_embeddings = embeddings[i: i + MAX_BATCH_SIZE]
+            batch_metadatas = metadatas[i: i + MAX_BATCH_SIZE]
+
+            collection.add(
+                embeddings=batch_embeddings,
+                metadatas=batch_metadatas,
+                ids=batch_ids
+            )
+        # === КОНЕЦ НОВОЙ ЛОГИКИ ===
         print(f"[Роль 2] База {ticker} (Cosine) обновлена. Паттернов: {len(embeddings)}")

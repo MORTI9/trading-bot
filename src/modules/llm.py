@@ -22,27 +22,38 @@ SIGNAL_STRONG_SELL = int(os.environ.get("SIGNAL_STRONG_SELL", "-55"))
 
 
 def _compute_signal_strength(
-    quant_result: dict[str, Any],
-    historian_result: dict[str, Any],
+        quant_result: dict[str, Any],
+        historian_result: dict[str, Any],
 ) -> tuple[int, int, int]:
     """Returns (signal_strength, quant_final, historian_vector)."""
-    trend_boost = 20 if quant_result["trend"] == "UP" else (
-        -20 if quant_result["trend"] == "DOWN" else 0
-    )
+    # Уменьшаем влияние "грубого" тренда, чтобы дать модели Кванта (вероятности) проявить себя
+    trend_boost = 10 if quant_result["trend"] == "UP" else (-10 if quant_result["trend"] == "DOWN" else 0)
     quant_prob_vector = (quant_result["growth_probability"] - 50) * 2
     quant_final = max(-100, min(100, quant_prob_vector + trend_boost))
 
-    hist_dir_boost = 30 if historian_result["expected_direction"] == "UP" else (
-        -30 if historian_result["expected_direction"] == "DOWN" else 0
+    # Базовая сила историка
+    base_hist = int(historian_result["match_score"] * historian_result["confidence"])
+
+    # ИНВЕРСИЯ ДЛЯ ШОРТА! Если ждем падение, число должно быть отрицательным!
+    if historian_result["expected_direction"] == "DOWN":
+        base_hist = -base_hist
+
+        # Золотая середина: буст +20 (вместо +10 или +30)
+    hist_dir_boost = 20 if historian_result["expected_direction"] == "UP" else (
+        -20 if historian_result["expected_direction"] == "DOWN" else 0
     )
-    historian_vector = int(
-        historian_result["match_score"] * historian_result["confidence"]
-    ) + hist_dir_boost
-    historian_vector = max(-100, min(100, historian_vector))
 
-    signal_strength = int((quant_final * 0.5) + (historian_vector * 0.5))
+    historian_vector = max(-100, min(100, base_hist + hist_dir_boost))
+
+    # === НОВАЯ МАТЕМАТИКА (ЧТОБЫ ПРОБИТЬ 55 БАЛЛОВ) ===
+    if abs(quant_final) < 10:
+        signal_strength = int((quant_final * 0.4) + (historian_vector * 0.6))
+    else:
+        # Иначе классика 50/50
+        signal_strength = int((quant_final * 0.5) + (historian_vector * 0.5))
+    # === КОНЕЦ НОВОЙ МАТЕМАТИКИ ===
+
     return signal_strength, quant_final, historian_vector
-
 
 def _is_gray_zone(signal_strength: int) -> bool:
     return SIGNAL_STRONG_SELL < signal_strength < SIGNAL_STRONG_BUY
@@ -74,7 +85,7 @@ class QuantDecision(BaseModel):
 
 class HistorianDecision(BaseModel):
     pattern_found: bool = Field(..., description="Найден ли похожий исторический паттерн")
-    match_score: int = Field(..., ge=0, le=100, description="Сила совпадения в процентах")
+    match_score: float = Field(..., ge=0, le=100, description="Сила совпадения в процентах")
     expected_direction: Literal["UP", "DOWN", "FLAT"] = Field(..., description="Прогноз направления")
     confidence: float = Field(..., ge=0.0, le=1.0, description="Уверенность историка")
 
@@ -89,40 +100,80 @@ class LLMClient:
     def __init__(self, model: str = "qwen-2.5-72b-instruct"):
         self.api_key = os.getenv("POLZAAI_API_KEY", "")
         self.base_url = "https://api.polza.ai/v1"
-        self.client = AsyncOpenAI(api_key=self.api_key, base_url=self.base_url)
+        # ДОБАВЛЕНО: max_retries=0, чтобы библиотека не спамила сервер при долгом ответе
+        self.client = AsyncOpenAI(api_key=self.api_key, base_url=self.base_url, max_retries=0)
         self.model = model
 
-    async def ask_agent(self, system_prompt: str, user_data: str, pydantic_model: type[BaseModel],
-                        max_retries: int = 3) -> dict:
-        strict_prompt = f"{system_prompt}\n\nReturn ONLY raw JSON matching the requested schema. No markdown."
-        for attempt in range(1, max_retries + 1):
+    async def ask_agent(self, system_prompt: str, user_data: str, pydantic_model: type[BaseModel]) -> dict:
+        import re
+        import asyncio
+
+        # Жестко убираем NaN, чтобы не было 400
+        user_data_str = str(user_data).replace('NaN', '0.0').replace('Infinity', '0.0')
+        if not user_data_str.strip():
+            user_data_str = "Нет данных."
+
+        # ДЕЛАЕМ 3 ПОПЫТКИ, если сервер PolzaAI глючит
+        for attempt in range(1, 4):
             try:
                 response = await self.client.chat.completions.create(
                     model=self.model,
                     messages=[
-                        {"role": "system", "content": strict_prompt},
-                        {"role": "user", "content": user_data}
+                        {"role": "system", "content": f"{system_prompt}\nReturn ONLY raw JSON."},
+                        {"role": "user", "content": user_data_str}
                     ],
-                    temperature=0.1,
-                    timeout=15.0,
+                    temperature=0.2,
+                    timeout=45.0,
                 )
-                text = response.choices[0].message.content.strip()
+
+                text = response.choices[0].message.content or ""
+                text = text.strip()
+
+                # Если сервер прислал пустоту (глюк API)
+                if not text:
+                    logger.warning(f"Попытка {attempt}: Провайдер прислал пустоту. Ждем 2 сек и повторяем...")
+                    await asyncio.sleep(2)
+                    continue  # Пробуем заново!
+
+                logger.info(f"Сырой ответ API: '{text[:150]}'")
+
                 text = text.replace("```json", "").replace("```", "").strip()
+                match = re.search(r'\{.*\}', text, re.DOTALL)
+                if match:
+                    text = match.group(0)
 
                 data = json.loads(text)
                 validated = pydantic_model(**data)
                 return validated.model_dump()
+
             except Exception as e:
-                logger.error(f"Attempt {attempt} failed: {e}")
-                if attempt < max_retries:
+                err_str = str(e)
+                # Если сервер кинул 400 или вернул кривой текст
+                if "400" in err_str or "JSONDecode" in err_str:
+                    logger.warning(f"Попытка {attempt}: Ошибка {type(e).__name__}. Ждем 2 сек и повторяем...")
                     await asyncio.sleep(2)
+                    continue
 
-        logger.critical("Все попытки исчерпаны.")
-        return {"error": "LLM failed"}
+                # Если таймаут — выходим
+                logger.error(f"API Error: {type(e).__name__} - {err_str}")
+                return {"error": "failed"}
 
+        logger.error("Все 3 попытки исчерпаны, провайдер так и не ответил.")
+        return {"error": "failed"}
 
 # --- 3. ИНТЕГРАЦИЯ С ОРКЕСТРАТОРОМ (DEVOPS) ---
+import numpy as np
 
+def clean_rag_data(obj):
+    """Рекурсивно удаляет NaN из словарей и списков."""
+    if isinstance(obj, float):
+        if np.isnan(obj) or np.isinf(obj):
+            return None
+    elif isinstance(obj, dict):
+        return {k: clean_rag_data(v) for k, v in obj.items()}
+    elif isinstance(obj, list):
+        return [clean_rag_data(v) for v in obj]
+    return obj
 # Эта функция вызывается из главного файла main.py!
 # Она принимает свежие данные рынка (market) и истории (rag) от Роли 2.
 async def get_llm_decision(market: dict[str, Any], rag: dict[str, Any]) -> dict[str, Any]:
@@ -187,15 +238,50 @@ async def get_llm_decision(market: dict[str, Any], rag: dict[str, Any]) -> dict[
         Напиши только краткое обоснование reasoning на русском для логов.
         Верни JSON: {"action": "<то же что decided_action>", "reasoning": "..."}"""
 
-    # ПРЕВРАЩАЕМ РЕАЛЬНЫЕ ДАННЫЕ В ТЕКСТ ДЛЯ НЕЙРОСЕТЕЙ
-    ticker = market.get("symbol", "UNKNOWN")
-    market_text = f"Актив: {ticker}. Текущая цена: {market.get('price', 0)}. Объем: {market.get('volume', 0)}."
-    rag_text = json.dumps(rag, ensure_ascii=False)
 
-    logger.info("Запускаем Кванта и Историка параллельно...")
-    quant_task = client.ask_agent(quant_prompt, market_text, QuantDecision)
-    historian_task = client.ask_agent(historian_prompt, rag_text, HistorianDecision)
-    quant_result, historian_result = await asyncio.gather(quant_task, historian_task)
+
+    # ПРЕВРАЩАЕМ РЕАЛЬНЫЕ ДАННЫЕ В ТЕКСТ ДЛЯ НЕЙРОСЕТЕЙ
+    # === ФИНАЛЬНАЯ БРОНЯ ОТ NaN ===
+    # === СУПЕР-ЛЕГКИЕ ДАННЫЕ ДЛЯ API (СПАСЕНИЕ ОТ 400 ОШИБКИ) ===
+    ticker = market.get("symbol", "UNKNOWN")
+    price = market.get("price", 0)
+
+    # Берем только 5 последних цен (никаких огромных OHLC массивов с NaN)
+    closes = market.get('close_prices', [])[-5:]
+    clean_closes = []
+    for c in closes:
+        try:
+            # Безопасная проверка на NaN без numpy (c == c это False, если c это NaN)
+            if c == c and c is not None:
+                clean_closes.append(round(float(c), 2))
+        except:
+            pass
+
+    market_text = f"Актив: {ticker}. Цена: {price}. Последние закрытия: {clean_closes}"
+
+    # ОБРЕЗАЕМ RAG: передаем ТОЛЬКО итоговую статистику, без массива precedents!
+    if isinstance(rag, str):
+        try:
+            rag = json.loads(rag)
+        except:
+            rag = {}
+
+    rag_summary = rag.get("statistical_summary", {"status": "no data"})
+    # ensure_ascii=True спасет от багов с кодировкой на стороне сервера
+    rag_text = f"Статистика истории: {json.dumps(rag_summary, ensure_ascii=True)}"
+    # === КОНЕЦ ===
+
+    logger.info(f"Запуск Кванта для {ticker}...")
+    quant_result = await client.ask_agent(quant_prompt, market_text, QuantDecision)
+    await asyncio.sleep(3)
+    logger.info(f"Запуск Историка для {ticker}...")
+    historian_result = await client.ask_agent(historian_prompt, rag_text, HistorianDecision)
+    await asyncio.sleep(3)
+    # Теперь проверяем результаты
+    if quant_result.get("error") or historian_result.get("error"):
+        logger.warning("Ошибка LLM, возвращаем HOLD")
+        return {"action": "hold", "reasoning": "LLM error"}
+
 
     # Защита от ошибок нейросети
     if "error" in quant_result or "error" in historian_result:
@@ -208,6 +294,36 @@ async def get_llm_decision(market: dict[str, Any], rag: dict[str, Any]) -> dict[
         signal_strength, quant_final, historian_vector = _compute_signal_strength(
             quant_result, historian_result
         )
+
+        # === УМНЫЙ ФИЛЬТР (БАЛАНС ОБОРОТА И КАЧЕСТВА) ===
+        # === УМНЫЙ ФИЛЬТР ===
+        # === УМНЫЙ ФИЛЬТР ===
+        # === УМНЫЙ ФИЛЬТР (ЖЕСТКИЙ ВХОД ДЛЯ КРУПНЫХ СТАВОК) ===
+        ENTRY_THRESHOLD = 65  # Поднимаем порог: берем только сильные и уверенно-серые сигналы
+
+        quant_trend = quant_result.get("trend", "FLAT")
+        hist_dir = historian_result.get("expected_direction", "FLAT")
+
+        # Блокируем прямые противоречия
+        is_contradiction = (quant_trend == "DOWN" and hist_dir == "UP") or \
+                           (quant_trend == "UP" and hist_dir == "DOWN")
+
+        match_score = historian_result.get("match_score", 0)
+
+        # Требуем минимум 75% совпадения по истории (возвращаем качество)
+        if abs(signal_strength) < ENTRY_THRESHOLD or is_contradiction or match_score < 80:
+            reason = f"Signal: {signal_strength}, Quant: {quant_trend}, Pattern: {match_score}%"
+            print(f"[LLM] Фильтр не пройден -> HOLD ({reason})")
+            return {
+                "action": "hold",
+                "symbol": ticker,
+                "reasoning": f"Фильтр входа: {reason}",
+                "confidence": 0.0,
+                "signal_strength": signal_strength,
+                "decision_source": "smart_filter",
+                "zone": "deadzone"
+            }
+        # === КОНЕЦ УМНОГО ФИЛЬТРА ===
         code_action = _code_action_for_signal(signal_strength)
         in_gray = _is_gray_zone(signal_strength)
 

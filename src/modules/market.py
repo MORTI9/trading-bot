@@ -12,7 +12,7 @@ from data_loader import fetch_moex_candles_async
 
 
 async def get_market_data(ticker: str) -> dict[str, Any]:
-    start_date = (datetime.now() - timedelta(days=40)).strftime("%Y-%m-%d")
+    start_date = (datetime.now() - timedelta(days=3)).strftime("%Y-%m-%d")
     end_date = datetime.now().strftime("%Y-%m-%d")
 
     print(f"[Role 2] Качаем свежие данные MOEX для {ticker}...")
