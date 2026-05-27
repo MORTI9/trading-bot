@@ -16,7 +16,8 @@ def get_market_context_and_save(
         return json.dumps({"error": f"Not enough live data for {ticker}"})
 
     client = chromadb.PersistentClient(path="./data/vector_db")
-    collection = client.get_collection(name=f"market_memory_{ticker}_v2")
+    # ИСПРАВЛЕНИЕ: Используем get_or_create_collection, чтобы бот не падал при отсутствии базы
+    collection = client.get_or_create_collection(name=f"market_memory_{ticker}_v2")
 
     current_vector = normalize_window(current_window_df)
     results = collection.query(query_embeddings=[current_vector], n_results=5)

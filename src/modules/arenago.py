@@ -347,24 +347,25 @@ async def _sync_db_with_exchange() -> list[dict[str, Any]]:
 async def _build_rag_for_watchlist(tickers: list[str]) -> None:
     DATA_DIR = os.environ.get("TRADING_BOT_DATA_DIR", "/data")
     vector_db_path = os.path.join(DATA_DIR, "vector_db")
-
-    if os.path.exists(vector_db_path) and len(os.listdir(vector_db_path)) > 0:
-        print("[arenago] База данных истории уже существует. Скачивание пропущено.")
-        return
-
-    # === ИСПРАВЛЕНИЕ: Убрали хардкод пути, который мог сломать докер ===
     os.makedirs(vector_db_path, exist_ok=True)
 
-    print(f"[Role 2] Стартовая инициализация RAG: {len(tickers)} активов ({RAG_HISTORY_START} — {RAG_HISTORY_END})...")
+    print(f"[DEBUG] Начало сборки RAG в папке: {vector_db_path}")
+
     for ticker in tickers:
-        print(f"Строим RAG-базу для: {ticker}")
         df = await fetch_moex_candles_async(ticker, RAG_HISTORY_START, RAG_HISTORY_END)
-        build_vector_db(df, ticker=ticker)
-        await asyncio.sleep(1)
+
+        # МАЯК: Видим, что происходит
+        print(f"[DEBUG] Тикер: {ticker}, Строк в датафрейме: {len(df)}")
+
+        if not df.empty:
+            build_vector_db(df, ticker=ticker)
+        else:
+            print(f"[DEBUG] ОШИБКА: Для {ticker} нет данных, база пустая!")
 async def on_startup() -> list[dict[str, Any]]:
     tickers = get_active_watchlist()
     print(f"[arenago] Active watchlist ({len(tickers)}): {', '.join(tickers)}")
-
+    print("[arenago] Принудительная проверка/сборка RAG-базы...")
+    await _build_rag_for_watchlist(tickers)
 
     await _validate_arenago_bot()
 

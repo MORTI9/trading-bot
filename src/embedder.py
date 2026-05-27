@@ -37,7 +37,10 @@ def build_vector_db(df: pd.DataFrame, ticker: str, window_size: int = 20):
     collection = client.get_or_create_collection(
         name=f"market_memory_{ticker}_v2", metadata={"hnsw:space": "cosine"}
     )
-
+    print(f"[DEBUG] Коллекция {ticker} готова. Записываю {len(embeddings)} векторов...")
+    if not embeddings:
+        print(f"[DEBUG] ОШИБКА: Список эмбеддингов пуст!")
+        return
     embeddings = []
     metadatas = []
     ids = []
