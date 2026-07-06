@@ -1,0 +1,41 @@
+name: Trading Bot Cycle
+
+on:
+  schedule:
+    # Запуск каждые 15 минут (или как тебе удобно)
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+jobs:
+  run-bot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }} # Чтобы бот мог делать git push
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run Bot
+        env:
+          SANDBOX_API_KEY: ${{ secrets.SANDBOX_API_KEY }}
+          POLZAAI_API_KEY: ${{ secrets.POLZAAI_API_KEY }}
+          ARENAGO_BOT_NAME: ${{ secrets.ARENAGO_BOT_NAME }}
+          WATCHLIST_MODE: "full"
+        run: python src/main.py
+
+      - name: Commit and push changes
+        run: |
+          git config --global user.name 'Sentinel-M-Bot'
+          git config --global user.email 'bot@sentinel.m'
+          # Добавляем только изменения в БД
+          git add data/trading_bot.db data/vector_db/
+          # Если есть изменения, коммитим их
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Auto-update database [skip ci]" && git push)

@@ -113,25 +113,24 @@ async def run_cycle() -> None:
 
     logger.info("--- Cycle end ---")
 
+
 async def main() -> None:
+    # 1. Инициализация базы и восстановление состояния
     init_db()
-    watchlist = get_active_watchlist()
-    mode = os.environ.get("WATCHLIST_MODE", "dev")
 
+    # 2. Запуск стартапа (проверка ботов, синхронизация)
     await on_startup()
-    logger.info("Sentinel-M started mode=%s", mode)
-    write_system_log("core", f"Bot started (mode={mode})", level="INFO")
 
-    while True:
-        try:
-            await run_cycle()  # Бот выполняет весь цикл
-        except Exception:
-            logger.exception("Cycle failed")
-            write_system_log("core", "Cycle failed", level="ERROR")
-
-        # Бот ОБЯЗАН ждать здесь ровно столько, сколько указано в CYCLE_INTERVAL_SEC
-        logger.info(f"Цикл завершен, спим {CYCLE_INTERVAL_SEC} секунд...")
-        await asyncio.sleep(CYCLE_INTERVAL_SEC)
+    # 3. Выполняем ОДИН цикл анализа рынка и торговли
+    logger.info("Начинаем цикл анализа...")
+    try:
+        await run_cycle()
+        logger.info("Цикл успешно завершен.")
+        write_system_log("core", "Cycle completed successfully", level="INFO")
+    except Exception as e:
+        logger.exception("Критическая ошибка цикла")
+        write_system_log("core", f"Cycle failed: {str(e)}", level="ERROR")
+        raise e  # Чтобы GitHub понял, что Action упал
 
 if __name__ == "__main__":
     asyncio.run(main())

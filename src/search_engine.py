@@ -10,12 +10,12 @@ def get_market_context_and_save(
     output_path: str = None,
 ) -> str:
     if output_path is None:
-        output_path = f"./data/context_{ticker}.json"
+        import os; output_path = os.path.join(os.environ.get("TRADING_BOT_DATA_DIR", "/data"), f"context_{ticker}.json")
 
     if current_window_df.empty or len(current_window_df) < 20:
         return json.dumps({"error": f"Not enough live data for {ticker}"})
 
-    client = chromadb.PersistentClient(path="./data/vector_db")
+    from embedder import VECTOR_DB_PATH; client = chromadb.PersistentClient(path=VECTOR_DB_PATH)
     # ИСПРАВЛЕНИЕ: Используем get_or_create_collection, чтобы бот не падал при отсутствии базы
     collection = client.get_or_create_collection(name=f"market_memory_{ticker}_v2")
 
